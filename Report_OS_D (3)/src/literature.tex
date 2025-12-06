@@ -1,0 +1,685 @@
+\section{Исходные коды программ}
+
+\subsection{Заголовочные файлы}
+
+\begin{lstlisting}[language=C++]
+#pragma once
+
+extern "C" {
+    float Pi(int K);
+}
+\end{lstlisting}
+
+\textbf{Листинг 1: pi.h} - Заголовочный файл, объявляющий функцию Pi() для вычисления числа Пи.
+
+\begin{lstlisting}[language=C++]
+#pragma once
+
+extern "C" {
+    char* translation(long x);
+    void free_translation_result(char* ptr);
+}
+\end{lstlisting}
+
+\textbf{Листинг 2: translation.h} - Заголовочный файл, объявляющий функцию translation() для перевода чисел между системами счисления.
+
+\begin{lstlisting}[language=C++]
+#ifndef CROSS_PLATFORM_H
+#define CROSS_PLATFORM_H
+
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+#ifdef _WIN32
+typedef HMODULE library_handle_t;
+#else
+typedef void* library_handle_t;
+#endif
+
+library_handle_t CpLoadLibrary(const char* path);
+void* CpGetProcAddress(library_handle_t handle, const char* name);
+void CpFreeLibrary(library_handle_t handle);
+const char* CpGetLibraryExtension();
+
+#endif
+\end{lstlisting}
+
+\textbf{Листинг 3: crossplatform.h} - Оболочка-переходник для кроссплатформенной загрузки библиотек в Windows и Linux.
+
+\subsection{Динамические библиотеки}
+
+\begin{lstlisting}[language=C++]
+extern "C" {
+    #include "pi.h"
+}
+
+float Pi(int K) {
+    if (K <= 0) return 0.0f;
+    
+    float pi = 0.0f;
+    for (int n = 0; n < K; n++) {
+        pi += (n % 2 == 0 ? 1.0f : -1.0f) / (2 * n + 1);
+    }
+    return 4.0f * pi;
+}
+\end{lstlisting}
+
+\textbf{Листинг 4: pi1.cpp} - Реализация функции Pi() с использованием ряда Лейбница.
+
+\begin{lstlisting}[language=C++]
+extern "C" {
+    #include "pi.h"
+}
+
+float Pi(int K) {
+    if (K <= 0) return 0.0f;
+    
+    float pi = 1.0f;
+    for (int n = 1; n <= K; n++) {
+        float numerator = 4.0f * n * n;
+        float denominator = numerator - 1.0f;
+        pi *= numerator / denominator;
+    }
+    return 2.0f * pi;
+}
+\end{lstlisting}
+
+\textbf{Листинг 5: pi2.cpp} - Реализация функции Pi() с использованием формулы Валлиса.
+
+\begin{lstlisting}[language=C++]
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+
+extern "C" {
+    #include "translation.h"
+}
+
+char* translation(long x) {
+    if (x == 0) {
+        char* result = (char*)malloc(2);
+        result[0] = '0';
+        result[1] = '\0';
+        return result;
+    }
+    
+    bool is_negative = false;
+    if (x < 0) {
+        is_negative = true;
+        x = -x;
+    }
+    
+    int len = 0;
+    long temp = x;
+    while (temp > 0) {
+        temp /= 2;
+        len++;
+    }
+    
+    if (is_negative) len++;
+    
+    char* result = (char*)malloc(len + 1);
+    int idx = 0;
+    
+    if (is_negative) {
+        result[idx++] = '-';
+    }
+    
+    int start = idx;
+    while (x > 0) {
+        result[idx++] = (x % 2) + '0';
+        x /= 2;
+    }
+    result[idx] = '\0';
+    
+    std::reverse(result + start, result + idx);
+    
+    return result;
+}
+
+void free_translation_result(char* ptr) {
+    free(ptr);
+}
+\end{lstlisting}
+
+\textbf{Листинг 6: translation1.cpp} - Реализация функции translation() для перевода чисел в двоичную систему счисления.
+
+\begin{lstlisting}[language=C++]
+#include <cstdlib>
+#include <cstring>
+#include <algorithm>
+
+extern "C" {
+    #include "translation.h"
+}
+
+char* translation(long x) {
+    if (x == 0) {
+        char* result = (char*)malloc(2);
+        result[0] = '0';
+        result[1] = '\0';
+        return result;
+    }
+    
+    bool is_negative = false;
+    if (x < 0) {
+        is_negative = true;
+        x = -x;
+    }
+    
+    int len = 0;
+    long temp = x;
+    while (temp > 0) {
+        temp /= 3;
+        len++;
+    }
+    
+    if (is_negative) len++;
+    
+    char* result = (char*)malloc(len + 1);
+    int idx = 0;
+    
+    if (is_negative) {
+        result[idx++] = '-';
+    }
+    
+    int start = idx;
+    while (x > 0) {
+        result[idx++] = (x % 3) + '0';
+        x /= 3;
+    }
+    result[idx] = '\0';
+    
+    std::reverse(result + start, result + idx);
+    
+    return result;
+}
+
+void free_translation_result(char* ptr) {
+    free(ptr);
+}
+\end{lstlisting}
+
+\textbf{Листинг 7: translation2.cpp} - Реализация функции translation() для перевода чисел в троичную систему счисления.
+
+\subsection{Программа 1 - Статическое связывание}
+
+\begin{lstlisting}[language=C++]
+#include <iostream>
+#include <string>
+#include <sstream>
+#include <vector>
+#include <cstdlib>
+
+#include "pi.h"
+#include "translation.h"
+
+std::vector<std::string> split(const std::string& str) {
+    std::vector<std::string> tokens;
+    std::stringstream ss(str);
+    std::string token;
+    while (ss >> token) {
+        tokens.push_back(token);
+    }
+    return tokens;
+}
+
+int main() {
+    std::cout << "Lab 4. Static linking" << std::endl;
+    std::cout << "Commands: 0-info, 1 K-Pi, 2 X-translation, quit-exit" << std::endl;
+    
+    std::string line;
+    while (true) {
+        std::cout << "> ";
+        std::getline(std::cin, line);
+        
+        if (line == "quit") break;
+        if (line.empty()) continue;
+        
+        auto tokens = split(line);
+        
+        if (tokens[0] == "0") {
+            std::cout << "Pi: Leibniz series" << std::endl;
+            std::cout << "translation: to binary" << std::endl;
+        }
+        else if (tokens[0] == "1") {
+            if (tokens.size() != 2) {
+                std::cout << "Error: need 1 argument" << std::endl;
+                continue;
+            }
+            try {
+                int K = std::stoi(tokens[1]);
+                if (K < 0) {
+                    std::cout << "Error: K >= 0" << std::endl;
+                    continue;
+                }
+                float result = Pi(K);
+                std::cout << "Pi(" << K << ") = " << result << std::endl;
+            } catch (...) {
+                std::cout << "Error: invalid argument" << std::endl;
+            }
+        }
+        else if (tokens[0] == "2") {
+            if (tokens.size() != 2) {
+                std::cout << "Error: need 1 argument" << std::endl;
+                continue;
+            }
+            try {
+                long x = std::stol(tokens[1]);
+                char* result = translation(x);
+                std::cout << "translation(" << x << ") = " << result << std::endl;
+                free_translation_result(result);
+            } catch (...) {
+                std::cout << "Error: invalid argument" << std::endl;
+            }
+        }
+        else {
+            std::cout << "Unknown command" << std::endl;
+        }
+    }
+    
+    return 0;
+}
+\end{lstlisting}
+
+\textbf{Листинг 8: program1.cpp} - Программа со статическим связыванием библиотек, использующая фиксированные реализации функций.
+
+\subsection{Программа 2 - Динамическая загрузка}
+
+\begin{lstlisting}[language=C++]
+#include <iostream>
+#include <string>
+#include <sstream>
+#include <vector>
+#include <cstdlib>
+#include "crossplatform.h"
+
+typedef float (*PiFunc)(int);
+typedef char* (*TranslationFunc)(long);
+
+class LibraryManager {
+    library_handle_t piHandle;
+    library_handle_t translationHandle;
+    PiFunc piFunc;
+    TranslationFunc translationFunc;
+    int piImpl;
+    int translationImpl;
+    
+public:
+    LibraryManager() : piHandle(nullptr), translationHandle(nullptr), 
+                      piFunc(nullptr), translationFunc(nullptr), 
+                      piImpl(1), translationImpl(1) {}
+    
+    ~LibraryManager() {
+        if (piHandle) CpFreeLibrary(piHandle);
+        if (translationHandle) CpFreeLibrary(translationHandle);
+    }
+    
+    bool loadPi(int impl) {
+        if (piHandle && piImpl != impl) {
+            CpFreeLibrary(piHandle);
+            piHandle = nullptr;
+            piFunc = nullptr;
+        }
+        
+        std::string libName = "libs/pi";
+        libName += std::to_string(impl);
+        libName += CpGetLibraryExtension();
+        
+        piHandle = CpLoadLibrary(libName.c_str());
+        if (!piHandle) {
+            std::cerr << "Failed to load library: " << libName << std::endl;
+            return false;
+        }
+        
+        piFunc = (PiFunc)CpGetProcAddress(piHandle, "Pi");
+        if (!piFunc) {
+            std::cerr << "Failed to get Pi function from: " << libName << std::endl;
+            CpFreeLibrary(piHandle);
+            piHandle = nullptr;
+            return false;
+        }
+        
+        piImpl = impl;
+        return true;
+    }
+    
+    bool loadTranslation(int impl) {
+        if (translationHandle && translationImpl != impl) {
+            CpFreeLibrary(translationHandle);
+            translationHandle = nullptr;
+            translationFunc = nullptr;
+        }
+        
+        std::string libName = "libs/translation";
+        libName += std::to_string(impl);
+        libName += CpGetLibraryExtension();
+        
+        translationHandle = CpLoadLibrary(libName.c_str());
+        if (!translationHandle) {
+            std::cerr << "Failed to load library: " << libName << std::endl;
+            return false;
+        }
+        
+        translationFunc = (TranslationFunc)CpGetProcAddress(translationHandle, "translation");
+        if (!translationFunc) {
+            std::cerr << "Failed to get translation function from: " << libName << std::endl;
+            CpFreeLibrary(translationHandle);
+            translationHandle = nullptr;
+            return false;
+        }
+        
+        translationImpl = impl;
+        return true;
+    }
+    
+    void switchImpl() {
+        int newPi = (piImpl == 1) ? 2 : 1;
+        int newTrans = (translationImpl == 1) ? 2 : 1;
+        
+        bool piLoaded = loadPi(newPi);
+        bool transLoaded = loadTranslation(newTrans);
+        
+        if (piLoaded && transLoaded) {
+            std::cout << "Switched to: Pi(" << (newPi == 1 ? "Leibniz" : "Wallis") 
+                      << "), translation(" << (newTrans == 1 ? "binary" : "ternary") << ")" << std::endl;
+        } else {
+            std::cout << "Switch failed, keeping old implementations" << std::endl;
+        }
+    }
+    
+    void printInfo() {
+        std::cout << "Current implementations:" << std::endl;
+        std::cout << "  Pi: " << (piImpl == 1 ? "Leibniz series" : "Wallis formula") << std::endl;
+        std::cout << "  Translation: to " << (translationImpl == 1 ? "binary" : "ternary") << " system" << std::endl;
+    }
+    
+    float callPi(int K) {
+        if (!piFunc) {
+            std::cerr << "Error: Pi function not loaded" << std::endl;
+            return -1.0f;
+        }
+        return piFunc(K);
+    }
+    
+    char* callTranslation(long x) {
+        if (!translationFunc) {
+            std::cerr << "Error: translation function not loaded" << std::endl;
+            return nullptr;
+        }
+        return translationFunc(x);
+    }
+};
+
+std::vector<std::string> split(const std::string& str) {
+    std::vector<std::string> tokens;
+    std::stringstream ss(str);
+    std::string token;
+    while (ss >> token) {
+        tokens.push_back(token);
+    }
+    return tokens;
+}
+
+int main() {
+    LibraryManager lib;
+    
+    if (!lib.loadPi(1) || !lib.loadTranslation(1)) {
+        std::cout << "Error: Failed to load libraries" << std::endl;
+        return 1;
+    }
+    
+    std::cout << "Lab 4. Dynamic library loading" << std::endl;
+    std::cout << "Commands:" << std::endl;
+    std::cout << "  0          - switch implementations" << std::endl;
+    std::cout << "  1 K        - calculate Pi(K)" << std::endl;
+    std::cout << "  2 X        - translate X to current system" << std::endl;
+    std::cout << "  info       - show current implementations" << std::endl;
+    std::cout << "  quit       - exit program" << std::endl;
+    
+    std::string line;
+    while (true) {
+        std::cout << "> ";
+        std::getline(std::cin, line);
+        
+        if (line == "quit") break;
+        
+        auto tokens = split(line);
+        
+        if (tokens[0] == "0") {
+            lib.switchImpl();
+        }
+        else if (tokens[0] == "info") {
+            lib.printInfo();
+        }
+        else if (tokens[0] == "1") {
+            if (tokens.size() != 2) {
+                std::cout << "Error: need 1 argument (K)" << std::endl;
+                continue;
+            }
+            try {
+                int K = std::stoi(tokens[1]);
+                if (K < 0) {
+                    std::cout << "Error: K must be >= 0" << std::endl;
+                    continue;
+                }
+                float res = lib.callPi(K);
+                std::cout << "Pi(" << K << ") = " << res << std::endl;
+            } catch (...) {
+                std::cout << "Error: invalid argument" << std::endl;
+            }
+        }
+        else if (tokens[0] == "2") {
+            if (tokens.size() != 2) {
+                std::cout << "Error: need 1 argument (X)" << std::endl;
+                continue;
+            }
+            try {
+                long x = std::stol(tokens[1]);
+                char* res = lib.callTranslation(x);
+                if (res) {
+                    std::cout << "translation(" << x << ") = " << res << std::endl;
+                    free(res);
+                }
+            } catch (...) {
+                std::cout << "Error: invalid argument" << std::endl;
+            }
+        }
+        else {
+            std::cout << "Unknown command" << std::endl;
+        }
+    }
+    
+    std::cout << "Program finished." << std::endl;
+    return 0;
+}
+\end{lstlisting}
+
+\textbf{Листинг 9: program2.cpp} - Программа с динамической загрузкой библиотек, позволяющая переключаться между разными реализациями функций.
+
+\subsection{Оболочка для кроссплатформенной работы}
+
+\begin{lstlisting}[language=C++]
+#include "crossplatform.h"
+
+#ifdef _WIN32
+
+library_handle_t CpLoadLibrary(const char* path) {
+    return LoadLibraryA(path);
+}
+
+void* CpGetProcAddress(library_handle_t handle, const char* name) {
+    return (void*)GetProcAddress(handle, name);
+}
+
+void CpFreeLibrary(library_handle_t handle) {
+    FreeLibrary(handle);
+}
+
+const char* CpGetLibraryExtension() {
+    return ".dll";
+}
+
+#else
+
+library_handle_t CpLoadLibrary(const char* path) {
+    return dlopen(path, RTLD_LAZY);
+}
+
+void* CpGetProcAddress(library_handle_t handle, const char* name) {
+    return dlsym(handle, name);
+}
+
+void CpFreeLibrary(library_handle_t handle) {
+    dlclose(handle);
+}
+
+const char* CpGetLibraryExtension() {
+    return ".so";
+}
+
+#endif
+\end{lstlisting}
+
+\textbf{Листинг 10: crossplatform.cpp} - Реализация оболочки-переходника для работы с динамическими библиотеками в Windows и Linux.
+
+\subsection{Файл сборки проекта}
+
+\begin{lstlisting}[language=cmake]
+cmake_minimum_required(VERSION 3.10)
+project(Laba4_OS)
+
+set(CMAKE_CXX_STANDARD 17)
+
+add_library(crossplatform STATIC src/crossplatform.cpp)
+
+add_library(pi1 SHARED src/pi1.cpp)
+add_library(pi2 SHARED src/pi2.cpp)
+add_library(translation1 SHARED src/translation1.cpp)
+add_library(translation2 SHARED src/translation2.cpp)
+
+add_executable(program1 src/program1.cpp)
+add_executable(program2 src/program2.cpp)
+
+target_link_libraries(program1 pi1 translation1)
+target_link_libraries(program2 crossplatform)
+
+if(WIN32)
+    set_target_properties(pi1 pi2 translation1 translation2
+        PROPERTIES
+        OUTPUT_NAME "pi1"
+        RUNTIME_OUTPUT_NAME "pi1"
+        PREFIX ""
+        SUFFIX ".dll"
+    )
+else()
+    target_link_libraries(program2 dl)
+    set_target_properties(pi1 pi2 translation1 translation2
+        PROPERTIES
+        OUTPUT_NAME "pi1"
+        PREFIX "lib"
+        SUFFIX ".so"
+    )
+endif()
+
+add_custom_command(TARGET pi1 pi2 translation1 translation2 POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/libs
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:pi1> ${CMAKE_BINARY_DIR}/libs/
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:pi2> ${CMAKE_BINARY_DIR}/libs/
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:translation1> ${CMAKE_BINARY_DIR}/libs/
+    COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:translation2> ${CMAKE_BINARY_DIR}/libs/
+)
+\end{lstlisting}
+
+\textbf{Листинг 11: CMakeLists.txt} - Файл конфигурации сборки проекта.
+
+\section{Системные вызовы}
+
+Для анализа работы динамических библиотек была использована утилита Process Monitor (ProcMon) версии 3.60. Мониторинг проводился в операционной системе Windows 10 для программ \texttt{program1.exe} (статическое связывание) и \texttt{program2.exe} (динамическая загрузка).
+
+\subsection{Настройка фильтров Process Monitor}
+Для сокращения объема логов были применены следующие фильтры:
+\begin{itemize}
+    \item Process Name: \texttt{program1.exe} (включить)
+    \item Process Name: \texttt{program2.exe} (включить)
+    \item Operation: \texttt{LoadImage} (включить)
+    \item Operation: \texttt{CreateFile} (включить)
+    \item Operation: \texttt{CreateFileMapping} (включить)
+\end{itemize}
+
+\subsection{Анализ системных вызовов program1.exe}
+
+При запуске \texttt{program1.exe} наблюдаются следующие ключевые системные вызовы:
+
+\begin{verbatim}
+15:27:45,7753919  program1.exe  9420  Load Image  program1.exe  SUCCESS
+15:27:45,7782464  program1.exe  9420  QueryOpen   pi1.dll      FAST IO DISALLOWED
+15:27:45,7783691  program1.exe  9420  CreateFile  pi1.dll      SUCCESS
+15:27:45,7787181  program1.exe  9420  CreateFileMapping  pi1.dll  FILE LOCKED WITH ONLY READERS
+15:27:45,7789603  program1.exe  9420  Load Image  pi1.dll      SUCCESS
+15:27:45,7792408  program1.exe  9420  QueryOpen   translation1.dll  FAST IO DISALLOWED
+15:27:45,7793971  program1.exe  9420  CreateFile  translation1.dll  SUCCESS
+15:27:45,7797482  program1.exe  9420  CreateFileMapping  translation1.dll  SUCCESS
+15:27:45,7798901  program1.exe  9420  Load Image  translation1.dll  SUCCESS
+\end{verbatim}
+
+\subsection{Анализ системных вызовов program2.exe}
+
+При запуске \texttt{program2.exe} и переключении реализаций наблюдаются следующие системные вызовы:
+
+\begin{verbatim}
+15:28:12,1762359  program2.exe  4904  QueryOpen   libs\pi1.dll      FAST IO DISALLOWED
+15:28:12,1762560  program2.exe  4904  CreateFile  libs\pi1.dll      SUCCESS
+15:28:12,1763330  program2.exe  4904  CreateFileMapping  libs\pi1.dll  SUCCESS
+15:28:12,1764201  program2.exe  4904  Load Image  libs\pi1.dll      SUCCESS
+15:28:12,1765756  program2.exe  4904  QueryOpen   libs\translation1.dll  FAST IO DISALLOWED
+15:28:12,1765984  program2.exe  4904  CreateFile  libs\translation1.dll  SUCCESS
+15:28:12,1766784  program2.exe  4904  CreateFileMapping  libs\translation1.dll  SUCCESS
+15:28:12,1767198  program2.exe  4904  Load Image  libs\translation1.dll  SUCCESS
+15:28:41,7430773  program2.exe  4904  QueryOpen   libs\pi2.dll      FAST IO DISALLOWED
+15:28:41,7431940  program2.exe  4904  CreateFile  libs\pi2.dll      SUCCESS
+15:28:41,7435551  program2.exe  4904  CreateFileMapping  libs\pi2.dll  SUCCESS
+15:28:41,7436866  program2.exe  4904  Load Image  libs\pi2.dll      SUCCESS
+15:28:41,7445657  program2.exe  4904  QueryOpen   libs\translation2.dll  FAST IO DISALLOWED
+15:28:41,7448206  program2.exe  4904  CreateFile  libs\translation2.dll  SUCCESS
+15:28:41,7464171  program2.exe  4904  CreateFileMapping  libs\translation2.dll  SUCCESS
+15:28:41,7466457  program2.exe  4904  Load Image  libs\translation2.dll  SUCCESS
+\end{verbatim}
+
+\subsection{Сравнительный анализ системных вызовов}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{Операция} & \textbf{Program1} & \textbf{Program2} \\
+\hline
+Загрузка pi1.dll & 15:27:45,7789603 & 15:28:12,1764201 \\
+\hline
+Загрузка translation1.dll & 15:27:45,7798901 & 15:28:12,1767198 \\
+\hline
+Загрузка pi2.dll & Не загружается & 15:28:41,7436866 \\
+\hline
+Загрузка translation2.dll & Не загружается & 15:28:41,7466457 \\
+\hline
+Операция CreateFile & Напрямую в build/ & В подпапке libs/ \\
+\hline
+\end{tabular}
+\caption{Сравнение временных меток загрузки библиотек}
+\end{table}
+
+\subsection{Выводы из анализа системных вызовов}
+
+\begin{itemize}
+    \item \textbf{Program1} загружает библиотеки сразу при запуске из основной директории (\texttt{build/})
+    \item \textbf{Program2} загружает библиотеки динамически из подпапки \texttt{libs/}
+    \item В \texttt{program2} наблюдается повторная загрузка библиотек при переключении реализаций (с pi1 на pi2 и с translation1 на translation2)
+    \item Системные вызовы \texttt{Load Image} соответствуют загрузке DLL в адресное пространство процесса
+    \item Операции \texttt{CreateFileMapping} создают отображение файлов библиотек в память
+    \item Разница в подходах видна в путях к библиотекам и времени загрузки
+\end{itemize}
+
+Анализ системных вызовов подтверждает корректную работу обеих программ: статическое связывание в \texttt{program1} и динамическую загрузку с возможностью "горячей" замены в \texttt{program2}.
